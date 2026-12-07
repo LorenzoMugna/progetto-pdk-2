@@ -1,0 +1,12 @@
+#!/bin/bash
+
+if ! [[ -f $PROJ_DIR/tinyfs-fast.gz ]]; then
+	exit 1
+fi
+
+
+for arg in "$@"
+do
+	files+=$(printf "\n%s" "$arg")
+done
+echo "$files" | cpio -H newc -vo | gzip | cat $PROJ_DIR/tinyfs-fast.gz - >| /tmp/tinyfs-module.gz

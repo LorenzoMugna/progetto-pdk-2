@@ -1,0 +1,10 @@
+#!/bin/bash
+
+[ "$KERNEL_SRC" == "" ] && echo "Richiesto source setup.sh" && exit 1
+
+make -C $KERNEL_SRC M=$(pwd) "$1" &&
+if [ $? -ne 0 ]
+then
+	echo "Error in Makefile"
+	exit 1
+fi

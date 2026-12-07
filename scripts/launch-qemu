@@ -1,0 +1,4 @@
+/bin/qemu-system-x86_64 \
+-kernel $KERNEL_DIR/arch/x86/boot/bzImage \
+-initrd /tmp/tinyfs-module.gz \
+-enable-kvm

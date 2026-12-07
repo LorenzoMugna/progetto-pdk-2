@@ -1,0 +1,13 @@
+# Build di moduli kernel:
+# ====================
+*.cmd
+*.o
+*.ko
+*.mod.c
+*.mod
+Module.symvers
+modules.order
+
+# Cartelle di Linux:
+# ====================
+/linux-*
