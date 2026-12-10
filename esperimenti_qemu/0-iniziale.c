@@ -1,3 +1,4 @@
+#include "asm-generic/errno-base.h"
 #include <linux/miscdevice.h>
 #include <linux/gfp_types.h>
 
@@ -56,30 +57,36 @@ ssize_t my_read(struct file *file, char __user *buf, size_t len, loff_t *ppos)
 static ssize_t my_write(struct file *file, const char __user *buf, size_t count,
 			loff_t *ppos)
 {
+	ssize_t ret = 0;
 	struct my_list_elem *new = kmalloc(sizeof(typeof(*new)), GFP_KERNEL);
 	if (!new) {
+		ret = -ENOMEM;
 		goto error;
 	}
 
 	new->string = kmalloc(count, GFP_KERNEL);
+	printk("Richiesti %lu byte", count);
 	if (!new->string) {
+		ret = -ENOMEM;
 		goto error2;
 	}
 
 	int err = copy_from_user(new->string, buf, count);
 	if (err) {
+		ret = -EFAULT;
 		goto error3;
 	}
 	new->len = count;
 	list_add_tail(&new->l_head, &allocs);
-	return count;
+	ret = count;
+	return ret;
 
 error3:
 	kfree(new->string);
 error2:
 	kfree(new);
 error:
-	return -EFAULT;
+	return ret;
 }
 
 static struct file_operations my_fops = {
