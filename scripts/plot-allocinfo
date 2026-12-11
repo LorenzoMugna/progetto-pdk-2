@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+
+import argparse
+import gzip
+import re
+import sys
+
+import matplotlib.pyplot as plt
+from matplotlib.widgets import CheckButtons
+
+
+def parse(f):
+    """
+    Parsa i dati in CSV, prevedendo un'ingresso del tipo:
+        timestamp;size;calls;label1;label2...
+    dove label* corrisponde alle parti di <tag info> separate da spazi
+    (non più di 2 ma per alcuni tag c'è una sola parte)
+    """
+    rows = []
+    for line_number, line in enumerate(f, 1):
+        line = line.strip()
+        parts = line.split(";")
+        try:
+            timestamp = float(parts[0])
+            size = int(parts[1])
+            calls = int(parts[2])
+        except ValueError:
+            print(f"skip line {line_number}: {line}", file=sys.stderr)
+            continue
+        label = " ".join(parts[3:])
+        if not FILTER_REGEXP.findall(label):
+            continue
+        rows.append({"ts": timestamp, "size": size, "calls": calls, "label": label})
+    return rows
+
+
+def bucket(rows):
+    """
+    Raggruppa i dati per <tag info> del /proc/allocinfo
+    """
+    a = {}
+    for row in rows:
+        if a.get(row["label"]) is None:
+            a[row["label"]] = []
+        a[row["label"]].append([row["ts"], row["size"], row["calls"], row["label"]])
+    return a
+
+
+# parsing argomenti
+parser = argparse.ArgumentParser()
+parser.add_argument("reference", type=str, default="", nargs="?")
+parser.add_argument("input", type=str, default="", nargs="?")
+parser.add_argument("--filter", "-f", type=str, default="")
+
+ARGS = parser.parse_args()
+REFERENCE_FILE = ARGS.reference
+INPUT_FILE = ARGS.input
+
+FILTER_REGEXP_STR = ARGS.filter
+FILTER_REGEXP = re.compile(FILTER_REGEXP_STR)
+
+# parsing reference
+
+with gzip.open(REFERENCE_FILE, "rt") as f:
+    reference_buckets = bucket(parse(f))
+    reference_max_sizes = {
+        k: max([x[1] for x in v]) for k, v in reference_buckets.items()
+    }
+# parsing del file
+with gzip.open(INPUT_FILE, "rt") as f:
+    input_buckets = bucket(parse(f))
+    input_max_sizes = {k: max([x[1] for x in v]) for k, v in input_buckets.items()}
+
+relevant_filtered = [
+    k for k in input_buckets if input_max_sizes[k] > reference_max_sizes[k] * 5.0
+]
+
+filtered_buckets = {k: v for k, v in input_buckets.items() if k in relevant_filtered}
+
+order = sorted(
+    filtered_buckets,
+    key=lambda label: max(x[1] for x in filtered_buckets[label]),
+    reverse=True,
+)
+
+# plotting dei dati
+fig = plt.figure()
+
+ax = fig.add_axes((0.05, 0.1, 0.39, 0.8))
+ax.set_xlabel("time [s]")
+ax.set_ylabel("live allocs [B]")
+lines = {}
+for label in order:
+    times = [x[0] for x in input_buckets[label]]
+    size = [x[1] for x in input_buckets[label]]
+    calls = [x[2] for x in input_buckets[label]]
+    tstart = times[0]
+    for i in range(len(times)):
+        times[i] -= tstart
+
+    (lines[label],) = ax.plot(times, size, label=label)
+
+line_colors = [l.get_color() for l in lines.values()]
+
+def toggle(label):
+    line = lines[label]
+    line.set_visible(not line.get_visible())
+    ax.relim(visible_only=True)
+    ax.autoscale_view()
+    fig.canvas.draw_idle()
+
+rax = fig.add_axes((0.45, 0.1, 0.54, 0.8))
+check = CheckButtons(
+    rax, order, [True] * len(order), frame_props={"edgecolors":line_colors}, check_props={"facecolors": line_colors}
+)
+check.on_clicked(toggle)
+
+plt.show()

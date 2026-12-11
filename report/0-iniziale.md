@@ -13,8 +13,8 @@ Il modulo `0-iniziale` espone un misc device `/dev/test`, con operazioni di
 lettura e scrittura corrispondenti, rispettivamente, a rimozione in testa e
 aggiunta in coda ad una lista concatenata (`static LIST_HEAD(allocs)`).
 
-Le allocazioni avvengono alle linee 61, in cui viene allocata una nuova istanza
-di `struct my_list_elem`, e 67, in cui viene allocato il buffer di dimensione
+Le allocazioni avvengono alla linea 61, in cui viene allocata una nuova istanza
+di `struct my_list_elem`, e alla linea 67, in cui viene allocato il buffer di dimensione
 corrispondente alla richiesta (`count`).
 
 Comandi iniziali:
@@ -27,8 +27,8 @@ build-tinyfs 0-iniziale.ko
 launch-qemu
 ```
 
-Dopo aver lanciato QEMU e aver inserito il modulo si può eseguire l'esperimento
-vero e proprio. Partiamo osservando `/proc/slabinfo`:
+Dopo aver avviato QEMU e aver inserito il modulo si può eseguire l'esperimento
+vero e proprio. Iniziamo osservando `/proc/slabinfo`:
 
 ```
 # name            <active_objs> <num_objs> <objsize> <objperslab> <pagesperslab> : tunables <limit> <batchcount> <sharedfactor> : slabdata <active_slabs> <num_slabs> <sharedavail>
@@ -55,10 +55,10 @@ buddy allocator, che arrotonda all'ordine superiore (8.1k -> 16k, 16.1k -> 32k
 ...)
 
 - Per svuotare la lista: `cat /dev/test > /dev/null`;
-- n byte richiesti con: `dd if=/dev/zero of=/dev/test bs=n count=1`, di modo da
-  avere una sola syscall a `write()` (si hanno problemi provando ad utilizzare
-  `printf '%*s' n '' > /dev/test`, 4097 byte vengono separati in 2 blocchi: uno
-  da 4096 e uno da 1).
+- n byte richiesti con: `dd if=/dev/zero of=/dev/test bs=n count=1`, in modo da
+  effettuare una sola syscall a `write()` (in un tentativo precedente avevo
+  usato `printf '%*s' n '' > /dev/test`, 4097 byte vengono separati in 2
+  blocchi: uno da 4096 e uno da 1).
 
 ```
 ~ # cat /dev/test > /dev/null
@@ -113,9 +113,9 @@ buddy allocator, che arrotonda all'ordine superiore (8.1k -> 16k, 16.1k -> 32k
 
 ### Allocazione massima
 
-Si riscontrano problemi provando ad allocare più di 4M contigui: questo è dato
-dal fatto che il buddy allocator può allocare un massimo di 1024 pagine contigue
-in una sola volta (allocazione di ordine 10):
+Richiedere più di 4M contigui non è possibile: ciò è dato dal fatto che il
+buddy allocator può allocare un massimo di 1024 pagine contigue in una sola
+volta (allocazione di ordine 10):
 
 ```
 ~ # dd if=/dev/zero of=/dev/test bs=4M count=1
@@ -128,7 +128,7 @@ dd: error writing '/dev/test': Cannot allocate memory
 0+0 records out
 ```
 
-Codice rilevante `include/linux/mmzone.h`:
+Codice rilevante in `include/linux/mmzone.h`:
 
 ```c
 /* Free memory management - zoned buddy allocator.  */
@@ -141,6 +141,6 @@ Codice rilevante `include/linux/mmzone.h`:
 ```
 
 Su x86 `CONFIG_ARCH_FORCE_MAX_ORDER` non è configurabile [entry di
-kernelconfig.io](https://www.kernelconfig.io/CONFIG_ARCH_FORCE_MAX_ORDER?q=ARCH_FORCE&kernelversion=7.3.8&arch=x86),
+kernelconfig.io](https://www.kernelconfig.io/CONFIG_ARCH_FORCE_MAX_ORDER?q=ARCH_FORCE&kernelversion=6.17.7&arch=x86),
 e `MAX_PAGE_ORDER` va al default di 10, impedendo singole allocazioni più grandi
 di 4M.

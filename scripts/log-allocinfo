@@ -1,0 +1,27 @@
+#!/bin/bash
+
+[ "$UID" -eq 0 ] || exec sudo "$0" "$@"
+
+FILTER="$1"
+OUTFILE=""
+
+START_TIME=$(date +%Y%m%d-%H%M%S)
+
+function log(){
+    ns_time=$(date +%s.%N)
+
+    grep -E "$FILTER" /proc/allocinfo | \
+    while read line
+    do
+        linearray=($line)
+        outline="$ns_time;${linearray[0]};${linearray[1]};${linearray[2]};${linearray[3]}"
+        if [[ ${linearray[0]} =~ ^-?[0-9]+$ ]]
+        then
+            echo $outline
+        fi
+    done
+}
+while true ; do
+    log
+    sleep 0.1
+done
